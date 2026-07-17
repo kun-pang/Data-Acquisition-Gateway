@@ -1,0 +1,28 @@
+{
+    // 指定cmake默认的构建目录	
+    "cmake.buildDirectory": "${workspaceFolder}/build",
+    // vscode下面的cmake的状态栏 —— 紧凑样式
+    "cmake.options.statusBarVisibility": "compact",
+    // cmake默认到处编译命令的配置文件，给clangd用
+    "cmake.exportCompileCommandsFile": true,
+
+    // clangd的配置文件相关设置
+    "clangd.arguments": [
+        // 显示详细日志
+        "--log=verbose",
+        // 在后台自动分析文件（基于complie_commands)
+        "--background-index",
+        // 同时开启的任务数量
+        "-j=4",
+        // clang-tidy功能
+        "--clang-tidy",
+        // 全局补全（会自动补充头文件）
+        "--all-scopes-completion",
+        // 详细补全
+        "--completion-style=detailed",
+        // 补充头文件
+        "--header-insertion=iwyu",
+        // pch优化的位置disk memory
+        "--pch-storage=memory",
+    ],
+}
