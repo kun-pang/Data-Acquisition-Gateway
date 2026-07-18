@@ -2,5 +2,4 @@ cmake_minimum_required(VERSION 3.10)
 
 project(project_web C CXX)
 
-
-add_executable(buil)
+add_subdirectory(web_server/)
