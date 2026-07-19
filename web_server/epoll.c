@@ -40,11 +40,7 @@ int Epoll_del(struct Epoll_task_s *task){
         return -1;
     }
 
-    if(task->data){
-        free(task->data);
-    }
     close(task->fd);
-    free(task);
 
     return 0;
 }

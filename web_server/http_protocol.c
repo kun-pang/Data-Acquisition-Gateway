@@ -43,7 +43,7 @@ void HProto_freeRes(HProto_response_t *res){
     }
 }
 
-int HProto_parseReq(struct Epoll_task_s *task, HProto_request_t *req, int recv_len){
+int HProto_parseReq(struct Epoll_task_s *task, int recv_len){
     char *start = (char *)task->data;
 
     /* 处理头部的请求类型 */
@@ -54,9 +54,9 @@ int HProto_parseReq(struct Epoll_task_s *task, HProto_request_t *req, int recv_l
 
     int method_len = method_end - start;
     if (method_len == 3 && strncmp(start, "GET", 3) == 0) {
-        strcpy(req->method, "GET");
+        strcpy(task->req->method, "GET");
     } else if (method_len == 4 && strncmp(start, "POST", 4) == 0) {
-        strcpy(req->method, "POST");
+        strcpy(task->req->method, "POST");
     } else {
         return ERR_INVALID_METHOD; // 不支持的 Method
     }
@@ -69,31 +69,31 @@ int HProto_parseReq(struct Epoll_task_s *task, HProto_request_t *req, int recv_l
     }
 
     int url_len = url_end - url_start;
-    if (url_len >= sizeof(req->url)) {
+    if (url_len >= sizeof(task->req->url)) {
         return ERR_URL_TOO_LONG; // 防止缓冲区溢出
     }
     
-    snprintf(req->url, url_len + 1, "%s", url_start);   // 手动限制长度
+    snprintf(task->req->url, url_len + 1, "%s", url_start);   // 手动限制长度
 
     /* 获取实际的path */
     const char *query_start = memchr(url_start, '?', url_len);    // 根据长度搜索，非字符串区域
     
     int path_len = query_start ? (query_start - url_start) : url_len;   // 如果存在?,那么拷贝？前面的数据;如果不存在,拷贝全部的url
-    snprintf(req->path, path_len + 1, "%s", url_start);
+    snprintf(task->req->path, path_len + 1, "%s", url_start);
 
     if (strncmp(url_end + 1, "HTTP/", 5) != 0) {
         return ERR_VERSION_NOT_FOUND;
     }
 
     /* 处理正文部分（post 相关）  */
-    if (strcmp(req->method, "POST") == 0) {
+    if (strcmp(task->req->method, "POST") == 0) {
         const char *cl_ptr = strstr(start, "Content-Length: ");
         if (cl_ptr == NULL) {
             return ERR_POST_NO_CONTENT_LEN; 
         }
 
-        req->length = atoi(cl_ptr + 16); // 解析长度值
-        if (req->length < 0) {
+        task->req->length = atoi(cl_ptr + 16); // 解析长度值
+        if (task->req->length < 0) {
             return ERR_POST_INVALID_LEN;
         }
 
@@ -106,16 +106,16 @@ int HProto_parseReq(struct Epoll_task_s *task, HProto_request_t *req, int recv_l
         // 验证我们实际接收到的总数据，是否足够正文的长度
         int header_len = body_start - start;
         int actual_body_len = recv_len - header_len;        // 接收的数据 - 头部长度
-        if (actual_body_len < req->length) {                // 还要剩余数据没有收完
+        if (actual_body_len < task->req->length) {                // 还要剩余数据没有收完
             return ERR_BODY_INCOMPLETE; // 数据没收全，需要等待下次继续 read
         }
 
         // 成功定位正文
-        req->body = (char *)body_start;
+        task->req->body = (char *)body_start;
     } else {
         // GET 请求没有 body
-        req->length = 0;
-        req->body = NULL;
+        task->req->length = 0;
+        task->req->body = NULL;
     }
 
     return PARSE_SUCCESS;
@@ -126,7 +126,7 @@ void HProto_resHead(HProto_response_t *res, int ret_code, int type){
     memset(res->status_msg, 0, sizeof(res->status_msg));    // 先清0
     memset(res->content_type, 0, sizeof(res->content_type));
 
-    if(type == HPROTO_TYPE_TEXT){
+    if(type == HPROTO_TYPE_HTML){
         snprintf(res->content_type, sizeof(res->content_type), "text/html; charset=UTF-8");
     }else{
         snprintf(res->content_type, sizeof(res->content_type), "application/json; charset=UTF-8");
@@ -174,6 +174,12 @@ void HProto_resHead(HProto_response_t *res, int ret_code, int type){
             // 长度不合法或数据没传全
             res->status_code = 400;
             strncpy(res->status_msg, "Bad Request", sizeof(res->status_msg) - 1);
+            break;
+
+        case ERR_HTTP_NOT_FOUND:
+            // 静态资源不存在
+            res->status_code = 404;
+            strncpy(res->status_msg, "Not Found", sizeof(res->status_msg) - 1);
             break;
 
         default:

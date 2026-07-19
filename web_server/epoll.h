@@ -3,22 +3,27 @@
 
 #include <stdint.h>
 
+#include "http_protocol.h"
 #include "openssl/ssl.h"
 
 /* epoll 相关的处理 */
 
 typedef int (*fun_t)(void *arg);
+typedef void (*fun_del_t)(void *arg);
 
 /* 任务结构体 */
 struct Epoll_task_s{
-    int 	 fd;			// 该任务操作的IO对象对应文件描述符
-	int      epfd;		    // 该任务最终靠epoll对象进行 ADD DEL
-	SSL     *ssl;			// 该任务绑定的SSL对象
-	SSL_CTX *ctx;			// 该任务绑定的SSL_CTX对象
-	uint8_t *data;			// 该任务维护的缓存区首地址
-	int      len;			// 该任务维护的缓存区的长度
-	int      pos;			// 该任务维护的缓存区的当前索引号
-	fun_t    handler;		// 该任务一旦触发，应该执行哪个函数 
+    int 	 			fd;			    // 该任务操作的IO对象对应文件描述符
+	int      			epfd;		    // 该任务最终靠epoll对象进行 ADD DEL
+	SSL                *ssl;			// 该任务绑定的SSL对象
+	SSL_CTX            *ctx;			// 该任务绑定的SSL_CTX对象
+	uint8_t            *data;			// 该任务维护的缓存区首地址
+	int      			len;			// 该任务维护的缓存区的长度
+	int      			pos;			// 该任务维护的缓存区的当前索引号
+	HProto_request_t   *req;			// 该任务维护的请求头
+	HProto_response_t  *res;			// 该任务维护的响应头
+	fun_t               handler;		// 该任务一旦触发，应该执行哪个函数 
+	fun_del_t           del_handler;    // 该任务一旦触发，执行销毁函数 
 };
 
 /**

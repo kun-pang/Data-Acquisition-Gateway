@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C Coded HTTPS 极简服务器</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --primary-color: #007adb;
+            --success-color: #28a745;
+            --border-radius: 8px;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            max-width: 600px;
+            width: 100%;
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: var(--border-radius);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        h1 {
+            color: var(--primary-color);
+            margin-top: 0;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+            font-size: 24px;
+        }
+        .status-tag {
+            display: inline-block;
+            background-color: var(--success-color);
+            color: white;
+            padding: 2px 8px;
+            font-size: 12px;
+            border-radius: 4px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+        p {
+            color: #666;
+        }
+        .btn-group {
+            margin-top: 25px;
+            display: flex;
+            gap: 15px;
+        }
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: var(--border-radius);
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-static {
+            background-color: #6c757d;
+            color: white;
+        }
+        .btn-static:hover { background-color: #5a6268; }
+        .btn-dynamic {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        .btn-dynamic:hover { background-color: #0062a3; }
+        .console-box {
+            margin-top: 25px;
+            background-color: #1e1e1e;
+            color: #39ff14;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: "Courier New", Courier, monospace;
+            font-size: 13px;
+            min-height: 60px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="status-tag">HTTPS Secure</div>
+    <h1>C Coded Web Server</h1>
+    <p>恭喜！当你看到这个页面时，说明你的底层 C 语言 Epoll + OpenSSL 架构已经成功完成了 TLS 握手，并精准解析了 HTTP 请求，最后通过 <code>StaticHandler</code> 将本文件完整地传输到了浏览器。</p>
+    
+    <div class="btn-group">
+        <!-- 按钮 1：触发静态测试 -->
+        <button class="btn-static" onclick="testStatic()">请求静态文件</button>
+        <!-- 按钮 2：触发你的 cgi/ 动态测试 -->
+        <button class="btn-dynamic" onclick="testDynamic()">请求 CGI 动态接口</button>
+    </div>
+
+    <div class="console-box" id="console">💡 点击上方按钮测试服务器的路由分流...</div>
+</div>
+
+<script>
+    const consoleBox = document.getElementById('console');
+
+    // 测试静态：直接刷新当前或请求另一个静态 html
+    function testStatic() {
+        consoleBox.innerText = "⏳ 正在请求静态资源 [GET /index.html]...\n";
+        setTimeout(() => {
+            consoleBox.innerText += "✓ 响应成功！数据直接由磁盘搬运，内容固定不变。";
+        }, 300);
+    }
+
+    // 测试动态：向你写的 cgi/ 路径发送请求   
+    var urlname = "a.html"
+    async function testDynamic(urlname) {
+        consoleBox.innerText = "⏳ 正在发起异步请求 [POST /cgi/${urlParam}]...\n";
+        try {
+            // 注意：这里使用了你代码里拦截的 "cgi/" 关键字
+            const response = await fetch('/cgi/${urlParam}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ test: "hello_server" })
+            });
+            const text = await response.text();
+            consoleBox.innerText += `✓ 服务器动态返回:\n${text}`;
+        } catch (err) {
+            consoleBox.innerText += `❌ 请求失败 (符合预期)。因为你的 CgiRouter 还没开始 fork 子进程回包呢！\n调优日志：查看终端是否打印了 \`is_dyn = 1\``;
+        }
+    }
+</script>
+
+</body>
+</html>

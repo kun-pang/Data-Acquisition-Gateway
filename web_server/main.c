@@ -1,4 +1,7 @@
+#include <signal.h>
+#include <string.h>
 #include <unistd.h>
+#include <sys/wait.h>
 
 #include "openssl/crypto.h"
 #include "server.h"
@@ -7,6 +10,11 @@
 #include "ssl.h"
 
 /* 服务端 总框架 */
+
+void handler(int sig){
+    /* 回收子进程资源，防止僵尸进程 */
+    wait(NULL); 
+}
 
 int main(int argc, char *argv[]){
     /* 初始化TCP服务 */
@@ -24,6 +32,9 @@ int main(int argc, char *argv[]){
     /* 监听上树 */
     int ret = Listen_initTask(listen_fd, epfd, ctx);
     if(ret == -1){ goto err3; }
+
+    /* 启用子进程退出信号 */
+    signal(SIGCHLD,  handler);
 
     /* 循环监听 */
     Server_loop(listen_fd, epfd, ctx);

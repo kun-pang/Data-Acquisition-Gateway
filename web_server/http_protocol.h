@@ -2,7 +2,8 @@
 #define __HTTP_PROTOCOL_H__
 
 #include <stdint.h>
-#include "epoll.h"
+
+struct Epoll_task_s;        // 解决环路问题
 
 #define PARSE_SUCCESS               0   // 解析成功
 #define ERR_EMPTY_REQUEST          -1   // 空请求或缓冲区无数据
@@ -15,7 +16,10 @@
 #define ERR_BODY_NOT_FOUND         -8   // 找不到 HTTP 请求体 (未找到 \r\n\r\n)
 #define ERR_BODY_INCOMPLETE        -9   // 请求体数据不完整 (实际接收长度小于 Content-Length)
 
-#define HPROTO_TYPE_TEXT  1   // 普通文件
+#define ERR_HTTP_NOT_FOUND        -10   // 静态资源文件或 CGI 路由不存在
+#define ERR_HTTP_INTERNAL_SERVER  -100  // 服务端内部错误
+
+#define HPROTO_TYPE_HTML  1   // html文件
 #define HPROTO_TYPE_JSON  2   // JSON文件
 
 /* http协议解析 */
@@ -80,7 +84,7 @@ void HProto_freeRes(HProto_response_t *res);
  * @param recv_len 接收的数据长度
  * @return int 成功,返回0;失败,返回<0（头文件上方查看具体对应的错误）
  */
-int HProto_parseReq(struct Epoll_task_s *task, HProto_request_t *req, int recv_len);
+int HProto_parseReq(struct Epoll_task_s *task, int recv_len);
 
 /**
  * @brief 构造响应头结构体的头部
