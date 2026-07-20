@@ -8,7 +8,7 @@
 #include "mydebug.h"
 #include "openssl/ssl.h"
 
-#define ERRCOLOR CYAN  // 蓝色
+#define ERRCOLOR CYAN  // 青色
 
 int CgiMem_handler(struct Epoll_task_s *task){
     /* 创建一根管道，子 → 父 */
@@ -59,6 +59,7 @@ int CgiMem_handler(struct Epoll_task_s *task){
             return -1;
         }
         
+        buf[r_len] = '\0';
         close(pipe_fd[0]); // 读完立刻关闭读端
 
         double total_gb = 0, free_gb = 0, buffer_gb = 0;

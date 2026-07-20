@@ -17,6 +17,7 @@
 #include "ssl.h"
 #include "http_protocol.h"
 #include "cgi_mem.h"
+#include "cgi_wttr.h"
 
 #define ERRCOLOR BLUE  // 青色
 #define DATA_LEN 1024
@@ -168,7 +169,8 @@ static int CgiRouter_stHandler(struct Epoll_task_s *task, int status_code){
 /* 路由表 */
 /* 任何模块都需注册后才能使用 */
 CgiRouter_Router_t table[] = {
-    {"/cgi/mem", CgiMem_handler}
+    {"/cgi/mem", CgiMem_handler},
+    {"/cgi/wttr", CgiWttr_handler}
 };
 
 static int CgiRouter_dynHandler(struct Epoll_task_s *task, int status_code){
@@ -177,7 +179,7 @@ static int CgiRouter_dynHandler(struct Epoll_task_s *task, int status_code){
     int table_len = sizeof(table) / sizeof(table[0]);
     int pos       = -1;      // 记录对应的位置
     for(int i = 0; i < table_len; ++i){
-        if(strncmp(task->req->path, table[i].path, strlen(table[i].path))){
+        if(strncmp(task->req->path, table[i].path, strlen(table[i].path)) == 0){
             pos = i;
             break;
         }

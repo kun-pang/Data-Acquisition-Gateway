@@ -15,6 +15,16 @@
 
 static volatile sig_atomic_t g_server_run = 1;    // 正在运行 sig_atomic_t保证绝对不会被信号（Signal）中断
 
+/* 全局变量，减少访问`wttr.in`的次数 */
+struct WttrCache {
+    double temp;            // 温度
+    int    humi;            // 湿度
+    char   wind[32];        // 风向和风速
+    int    pres;            // 压强
+    double rain;            // 降水量
+    time_t last_update;     // 最后更新时间
+} g_wttr;   
+
 static void Server_sigHandler(int sig){
     g_server_run = 0;
 }

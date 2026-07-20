@@ -8,6 +8,7 @@ add_executable(server
     ssl.c
     http_protocol.c
     cgi_mem.c
+    cgi_wttr.c
 )
 
 # 定义宏 —— 区分调式版本和测试版本
