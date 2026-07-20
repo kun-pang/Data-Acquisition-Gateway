@@ -1,3 +1,4 @@
+#include "cgi_router.h"
 #include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -15,8 +16,9 @@
 #include "mydebug.h"
 #include "ssl.h"
 #include "http_protocol.h"
+#include "cgi_mem.h"
 
-#define ERRCOLOR BLUE  // 蓝色
+#define ERRCOLOR BLUE  // 青色
 #define DATA_LEN 1024
 
 static void CgiRouter_freeTask(struct Epoll_task_s *task){
@@ -37,7 +39,7 @@ static void CgiRouter_freeTask(struct Epoll_task_s *task){
     free(task);
 }
 
-static int HProto_sendError(struct Epoll_task_s *task, int status_code){
+static int CgiRouter_sendError(struct Epoll_task_s *task, int status_code){
     if(strncmp(task->req->method, "GET", 3) == 0){
         HProto_resHead(task->res, status_code, HPROTO_TYPE_HTML);
     }else{
@@ -78,7 +80,7 @@ static int HProto_sendError(struct Epoll_task_s *task, int status_code){
     return -1; 
 }
 
-static int CigRouter_stHandler(struct Epoll_task_s *task, int status_code){
+static int CgiRouter_stHandler(struct Epoll_task_s *task, int status_code){
     /* 静态资源处理 */
     /* 拼接真正的路径 */
     char real_path[512] = {0};
@@ -90,7 +92,7 @@ static int CigRouter_stHandler(struct Epoll_task_s *task, int status_code){
     int f_ret = stat(real_path, &buf);
     if(f_ret == -1){
         ERROR(ERRCOLOR, "stat: %s\n", strerror(errno));
-        return HProto_sendError(task, ERR_HTTP_NOT_FOUND);
+        return CgiRouter_sendError(task, ERR_HTTP_NOT_FOUND);
     }
 
     task->res->body_len = buf.st_size;
@@ -99,7 +101,7 @@ static int CigRouter_stHandler(struct Epoll_task_s *task, int status_code){
     int fd = open(real_path, O_RDONLY );
     if(fd == -1){
         ERROR(ERRCOLOR, "open: %s\n", strerror(errno));
-        return HProto_sendError(task, ERR_HTTP_INTERNAL_SERVER);
+        return CgiRouter_sendError(task, ERR_HTTP_INTERNAL_SERVER);
     }
 
     HProto_resHead(task->res, status_code, HPROTO_TYPE_HTML);
@@ -118,7 +120,7 @@ static int CigRouter_stHandler(struct Epoll_task_s *task, int status_code){
     int head_w = SSL_write(task->ssl, head_buf, head_bytes);
     if (head_w <= 0) {
         close(fd);
-        return HProto_sendError(task, ERR_HTTP_INTERNAL_SERVER);
+        return CgiRouter_sendError(task, ERR_HTTP_INTERNAL_SERVER);
     }
 
     /* 发送正文数据 */
@@ -134,18 +136,18 @@ static int CigRouter_stHandler(struct Epoll_task_s *task, int status_code){
             total_body_sent += body_w;
             if (body_w < r_len) {
                 close(fd);
-                return HProto_sendError(task, ERR_HTTP_INTERNAL_SERVER);
+                return CgiRouter_sendError(task, ERR_HTTP_INTERNAL_SERVER);
             }
         } 
         else {
             int ssl_err = SSL_get_error(task->ssl, body_w);
             if (ssl_err == SSL_ERROR_WANT_WRITE || ssl_err == SSL_ERROR_WANT_READ) {
                 close(fd);
-                return HProto_sendError(task, ERR_HTTP_INTERNAL_SERVER); 
+                return CgiRouter_sendError(task, ERR_HTTP_INTERNAL_SERVER); 
             }
             ERROR(ERRCOLOR, "SSL_write body error\n");
             close(fd);
-            return HProto_sendError(task, ERR_HTTP_INTERNAL_SERVER);
+            return CgiRouter_sendError(task, ERR_HTTP_INTERNAL_SERVER);
         }
 
         r_len = read(fd, body_buf, sizeof(body_buf));   
@@ -154,7 +156,7 @@ static int CigRouter_stHandler(struct Epoll_task_s *task, int status_code){
     if (r_len == -1) {
         ERROR(ERRCOLOR, "read file error: %s\n", strerror(errno));
         close(fd);
-        return HProto_sendError(task, ERR_HTTP_INTERNAL_SERVER);
+        return CgiRouter_sendError(task, ERR_HTTP_INTERNAL_SERVER);
     }
 
     DEBUG(WHITE, "Static file sent completely. Total body: %d bytes\n", total_body_sent);
@@ -163,8 +165,36 @@ static int CigRouter_stHandler(struct Epoll_task_s *task, int status_code){
     return 0;   
 }
 
-static void CigRouter_dynHandler(struct Epoll_task_s *task, int status_code){
+/* 路由表 */
+/* 任何模块都需注册后才能使用 */
+CgiRouter_Router_t table[] = {
+    {"/cgi/mem", CgiMem_handler}
+};
+
+static int CgiRouter_dynHandler(struct Epoll_task_s *task, int status_code){
     /* 动态资源处理 */
+    /* 去路由表中比对，模块对应的真实程序路径 */
+    int table_len = sizeof(table) / sizeof(table[0]);
+    int pos       = -1;      // 记录对应的位置
+    for(int i = 0; i < table_len; ++i){
+        if(strncmp(task->req->path, table[i].path, strlen(table[i].path))){
+            pos = i;
+            break;
+        }
+    }
+
+    if(pos == -1){
+        /* 未找到 */
+        return CgiRouter_sendError(task, ERR_HTTP_NOT_FOUND);
+    }else{
+        /* 找到了，执行对应的程序 */
+        int ret = table[pos].handler(task);
+        if(ret == -1){
+            return CgiRouter_sendError(task, ERR_HTTP_NOT_FOUND);
+        }else{
+            return ret;
+        }
+    }
 }
 
 static int CgiRouter_handler(struct Epoll_task_s *task){
@@ -220,15 +250,17 @@ static int CgiRouter_handler(struct Epoll_task_s *task){
         }
         
         if(req_ret < 0){
-            HProto_sendError(task, req_ret);
+            CgiRouter_sendError(task, req_ret);
         }else{
             /* 根据动静态资源开启子进程，进行资源的获取 */
             if(is_dyn){
                 /* 动态资源处理 */
-                CigRouter_dynHandler(task, req_ret);
+                CgiRouter_dynHandler(task, req_ret);
+                return -1;
             }else{
                 /* 静态资源处理 */
-                CigRouter_stHandler(task, req_ret);
+                CgiRouter_stHandler(task, req_ret);
+                return -1;
             }
         }
 

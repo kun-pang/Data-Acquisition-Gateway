@@ -3,9 +3,5 @@
 
 /* 工具函数 */
 
-typedef struct mgs_s{
-    char *msg_buf;      // 用于存储
-
-} ;
 
 #endif

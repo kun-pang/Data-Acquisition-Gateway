@@ -93,7 +93,7 @@ void Server_loop(int listen_fd, int epfd, SSL_CTX *ctx){
 
             int handler_ret = task->handler(task);
             if(handler_ret == -1){
-                ERROR(ERRCOLOR, "[%d]:task->handler error!\n",task->fd);
+                ERROR(ERRCOLOR, "[%d]:task->handler destroy!\n",task->fd);
                 if (task->del_handler) {
                     task->del_handler(task); 
                 }

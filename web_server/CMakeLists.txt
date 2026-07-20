@@ -7,6 +7,7 @@ add_executable(server
     cgi_router.c
     ssl.c
     http_protocol.c
+    cgi_mem.c
 )
 
 # 定义宏 —— 区分调式版本和测试版本

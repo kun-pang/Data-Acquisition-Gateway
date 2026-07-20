@@ -10,6 +10,7 @@
 
 #define ERRCOLOR CYAN  // 青色
 
+
 HProto_request_t *HProto_createReq(){
     HProto_request_t *req = malloc(sizeof(HProto_request_t));
     if(!req){ return NULL; }
