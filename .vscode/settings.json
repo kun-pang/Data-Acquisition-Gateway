@@ -25,4 +25,12 @@
         // pch优化的位置disk memory
         "--pch-storage=memory",
     ],
+    "sqltools.connections": [
+        {
+            "previewLimit": 50,
+            "driver": "SQLite",
+            "name": "web服务器的数据库",
+            "database": "${workspaceFolder:project_web}/mydb/db.sql"
+        }
+    ],
 }

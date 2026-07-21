@@ -8,7 +8,7 @@
 #include "mydebug.h"
 #include "openssl/ssl.h"
 
-#define ERRCOLOR CYAN  // 青色
+#define ERRCOLOR PINK  // 少女粉
 
 int CgiMem_handler(struct Epoll_task_s *task){
     /* 创建一根管道，子 → 父 */

@@ -18,6 +18,7 @@
 #include "http_protocol.h"
 #include "cgi_mem.h"
 #include "cgi_wttr.h"
+#include "cgi_quotes.h"
 
 #define ERRCOLOR BLUE  // 青色
 #define DATA_LEN 1024
@@ -170,7 +171,8 @@ static int CgiRouter_stHandler(struct Epoll_task_s *task, int status_code){
 /* 任何模块都需注册后才能使用 */
 CgiRouter_Router_t table[] = {
     {"/cgi/mem", CgiMem_handler},
-    {"/cgi/wttr", CgiWttr_handler}
+    {"/cgi/wttr", CgiWttr_handler},
+    {"/cgi/quotes", CgiQuotes_handler}
 };
 
 static int CgiRouter_dynHandler(struct Epoll_task_s *task, int status_code){
