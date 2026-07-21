@@ -1,7 +1,6 @@
 add_executable(server 
     main.c
     server.c
-    utils.c
     epoll.c
     listen.c
     cgi_router.c
