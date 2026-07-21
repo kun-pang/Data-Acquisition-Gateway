@@ -169,6 +169,7 @@ static int CgiRouter_stHandler(struct Epoll_task_s *task, int status_code){
 
 /* 路由表 */
 /* 任何模块都需注册后才能使用 */
+/* 这里可以直接使用目录，通过目录 + http传入的参数路径名 去找对应的CGI程序 */
 CgiRouter_Router_t table[] = {
     {"/cgi/mem", CgiMem_handler},
     {"/cgi/wttr", CgiWttr_handler},
