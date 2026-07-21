@@ -56,12 +56,14 @@ int CgiQuotes_handler(struct Epoll_task_s *task){
             ERROR(ERRCOLOR, "dup2: %s\n", strerror(errno));
             exit(-1);
         }
+        close(pipe_fd1[1]);
 
         r = dup2(pipe_fd2[0], STDIN_FILENO);        // 将子进程的标准输入，变成管道2读端
         if(r == -1){
             ERROR(ERRCOLOR, "dup2: %s\n", strerror(errno));
             exit(-1);
         }
+        close(pipe_fd2[0]);
 
         r = execl("/home/siguyuan/porjects/project_web/resource/cgi/quotes_r", "./quotes_r", NULL);
         if(r == -1){

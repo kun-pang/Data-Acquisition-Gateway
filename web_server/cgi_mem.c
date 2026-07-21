@@ -37,6 +37,7 @@ int CgiMem_handler(struct Epoll_task_s *task){
             ERROR(ERRCOLOR, "dup2: %s\n", strerror(errno));
             exit(-1);
         }
+        close(pipe_fd[1]);
 
         r = execl("/home/siguyuan/porjects/project_web/resource/cgi/mem", "./mem", NULL);
         if(r == -1){

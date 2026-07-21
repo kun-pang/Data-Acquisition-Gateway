@@ -52,6 +52,7 @@ int CgiWttr_handler(struct Epoll_task_s *task){
                 ERROR(ERRCOLOR, "dup2: %s\n", strerror(errno));
                 exit(-1);
             }    
+            close(fd[1]);
 
             /* 必须以NULL结尾 */
             r = execl("/usr/bin/curl", "curl", "-s", "--max-time", "5", "http://wttr.in/Beijing?format=%t|%h|%w|%P|%p&0", NULL);

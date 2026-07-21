@@ -72,21 +72,36 @@ CGI的数据传递机制就两种：环境变量和标准输入。URL参数走�
 ```
 
 ```text
-[Web服务器 (父进程)]                        [CGI程序 (子进程)] 
-│                                                  │ 
-├── 1. 创建管道 (Pipe1 和 Pipe2) ───────────────────┤ 
-│                                                  │ 
+[ Web服务器 (父进程) ]                    [ CGI程序 (子进程) ] 
+│                                                 │ 
+├── 1. 创建管道 Pipe1 (父->子) 与 Pipe2 (子->父) ───┤ 
+│                                                 │ 
 ├── 2. fork() 复制出子进程 ─────────────────────────┤ 
-│                                                  │ 
-│                                          (在子进程内执行)： 
-│                                   3. dup2(pipe1_read, STDIN_FILENO) │                                    // 把标准输入指向管道读端 
-│                                4. dup2(pipe2_write, STDOUT_FILENO) 
-│                                   // 把标准输出指向管道写端 
-│                                                  │ 
-▼                                                  ▼ 
-[往 pipe1 写 POST 数据] ──(通过管道)──> [CGI 程序用 fread(..., stdin) 读取] 
-                                                   │ 
-[Socket 收到数据并转发给浏览器] <──(通过管道)── [CGI 程序用 printf(...) 写入 pipe2]
+│                                                 │ 
+│                                                 │ (在子进程内执行): 
+│                                                 ├── 3. dup2(pipe1_read, STDIN)                                                        // 标准输入 <- Pipe1 读端 
+│                                                 ├── 4. dup2(pipe2_write, STDOUT)                                                     // 标准输出 -> Pipe2 写端 
+│                                                 ├── 5. close 不需要的端                                                                   (pipe1_write, pipe2_read) 
+│                                                 └── 6. execve("./cgi_bin", ...)                                                      // 替换镜像为 CGI 程序 
+│                                                 │ 
+(在父进程内处理):                                  │ 
+7. close(pipe1_read, pipe2_write)                 │ 
+   // 关掉父进程用不到的端                          │ 
+│                                                 │ 
+▼                                                 ▼ 
+[ 父进程往 pipe1_write 写入 POST 数据 ] ───( Pipe1 )───> [ CGI 程序用 fread/cin(..., stdin) 读取 ] 
+│                                                            │ 
+8. close(pipe1_write) <--- 🌟极其重要!                       │ 
+// 写入完毕立即关闭写端，向子进程发送 EOF                       │ 
+│                                                            ├─► 执行业务逻辑 / 查                                                                    数据库 
+│                                                            │ 
+[ 父进程从 pipe2_read 循环读取数据 ] <───( Pipe2 )─── [ CGI 程序用printf/fwrite(..., stdout) 写入 ] 
+│                                                             │ 
+│                                                             └── 9. CGI 程序执行完                                                                      exit(0) 
+▼       
+[ 通过 SSL_write 发送响应给浏览器 ] 
+│ 
+10 . waitpid(pid, NULL, 0) 回收子进程资源
 ```
 
 `dup2`: 执行 `dup2(oldfd, 0)` 之后，系统会**强行把 `0` 号接头从键盘上拔下来，插到 `oldfd` 连着的那个管道上**。从此以后，程序只要向 `0` 读数据，读到的就是管道里的东西了。会自动清理oldfd原本的连接。
